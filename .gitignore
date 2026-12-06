@@ -1,13 +1,13 @@
 # data, weights and anything that holds hidden test labels stay on the cluster
-raw/
-hidden/
-models/
-LLMRouterBench/
-agent_base/data/
+/raw/
+/hidden/
+/models/
+/LLMRouterBench/
+/agent_base/data/
 # run outputs (agent transcripts can contain account details)
-runs/
-logs/
-harness/prompt.md
-config.local.sh
+/runs/
+/logs/
+/harness/prompt.md
+/config.local.sh
 __pycache__/
 *.pyc
