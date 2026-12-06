@@ -5,9 +5,10 @@ environment built from [LLMRouterBench](https://github.com/ynulihao/LLMRouterBen
 model on every query) and one hour to design a router. The agent only runs at design time; the result is a plain
 `router.py`. Focus: queries that only 1-3 models in the pool answer correctly ("rare experts").
 
-First run (4 agents, 2026-12-05): the best router beats tuned KNN and k-means routers on unseen benchmarks (+9.0 pp J)
-and on an unseen 13-model pool (+3.1 pp); the in-distribution rare-expert gain is not significant. Numbers and
-caveats: [RESULTS.md](RESULTS.md).
+Result (round r3, 2026-12-06, search on the LLMRouterBench paper metric): the router in `results/r3/agent3/` is above
+every baseline we implemented under the paper protocol, AvgAcc 72.7 vs 72.1 on the 20-model pool and 69.7 vs 69.3 on an
+unseen 13-model pool (15 splits). It does not win with half the training data or on unseen benchmarks. Ablation,
+robustness and caveats: [RESULTS.md](RESULTS.md).
 
 ## Design
 - **Search pool**: 20 ~8B models x 15 benchmarks, 11,467 queries. Test = LLMRouterBench's own 70/30 split (seed 42);
@@ -18,6 +19,8 @@ caveats: [RESULTS.md](RESULTS.md).
 - **Hidden scoring** (`code/hidden_eval.py`): test split, leave-one-benchmark-out on it, and a different pool
   (13 API models, 10 benchmarks) the agents never see.
 - **Sandbox** (`harness/run_agent.sh`): apptainer container that mounts only the agent's workspace, one GPU each.
+- **Round r3** searched on the paper's AvgAcc under its protocol instead of J (five 70/30 splits, `code/paper_splits.py`,
+  `code/paper_protocol.py`); its prompt is `results/r3/prompt.md`. The r3 search workspace is not in the repo.
 
 ## Layout
 | path | content |
@@ -25,7 +28,7 @@ caveats: [RESULTS.md](RESULTS.md).
 | `agent_base/` | what an agent starts with: `arlib.py`, `evaluate.py`, KNN starter `router.py` (data is generated) |
 | `harness/` | task prompt template, sandbox launcher, re-prompt loop |
 | `code/` | environment build, embeddings, baselines, hidden scoring, bootstrap analysis, audit |
-| `results/r1/` | per agent: submitted router, `NOTES.md`, every evaluated snapshot (`history/`), `eval_log.jsonl`; hidden-test JSON and tables; the exact prompt |
+| `results/r3/` | agent3: submitted router, `NOTES.md`, every evaluated snapshot (`history/`), `eval_log.jsonl`, hidden-test JSON; ablation tables; the exact prompt |
 | `config.sh` | site paths (container, Claude Code binary, token file); override in `config.local.sh` |
 
 ## Run
@@ -39,10 +42,10 @@ git clone https://github.com/ynulihao/LLMRouterBench.git        # 1. loader + co
 python code/build_env.py                                         #    -> hidden/pools (needs pandas, pyyaml, loguru)
 bash code/node_embed.sh                                          # 3. embeddings + agent_base/data
 bash code/node_baselines.sh && python code/make_prompt.py 60     # 4. baseline CV table -> harness/prompt.md
-bash code/launch_agents.sh r1 60 4                               # 5. 4 agents, 60 min
-bash code/node_hidden_eval.sh hidden/evals/r1 agent0=runs/r1/agent0/work/submission/router.py   # 6. one spec per router
-python code/analyze.py out.md knn80 knn80=hidden/evals/baselines/knn80 agent0=hidden/evals/r1/agent0   # paired bootstrap
-python code/audit.py runs/r1                                     # network calls, hard-coded names, edited scorer files
+bash code/launch_agents.sh run1 60 4                             # 5. 4 agents, 60 min
+bash code/node_hidden_eval.sh hidden/evals/run1 agent0=runs/run1/agent0/work/submission/router.py   # 6. one spec per router
+python code/analyze.py out.md knn80 knn80=hidden/evals/baselines/knn80 agent0=hidden/evals/run1/agent0   # paired bootstrap
+python code/audit.py runs/run1                                   # network calls, hard-coded names, edited scorer files
 ```
 
 ## Known issues
