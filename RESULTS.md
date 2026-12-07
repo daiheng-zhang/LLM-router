@@ -39,3 +39,45 @@ file reproduces the scored submission pick for pick. Differences are paired, 95%
   [-2.10, -0.48]. agent3 is not significantly below any baseline router there.
 - Caveats: the CIs hold the splits fixed, and split assignment adds noise of its own (KNN k=80 vs K=32 on flagship: -1.07
   on the paper seeds, -0.09 on the fresh ones). Fresh splits reuse the same queries. Cost-aware metrics are untested.
+
+# r3 agent3 in the paper's embedding setting, inside LLMRouterBench's own pipeline (2026-12-06)
+The paper embeds the full prompt with gte-Qwen2-7B-instruct; the search and everything above used Qwen3-Embedding-4B of the
+question text. This comparison reuses LLMRouterBench's code unchanged: its adaptor writes the data and the 70/30 split, and
+the main program of its `simple_cluster_router.py` loads them, routes the test queries and scores them. Its Avengers router
+runs as is; agent3's router (unchanged) and our 16 simple baselines are plugged into the same program by replacing two
+methods (`code/lrb_pipeline.py`, `code/node_lrb.sh`). Its embedding API is not reachable from here, so embeddings are
+computed locally (`code/embed_alt.py`) and passed through its embedding cache. 5 paper seeds + 10 fresh splits, four
+embeddings; all tables: results/r3/embedding.md.
+
+| paper setting, paper's 5 seeds | small | agent3 - row | flagship | agent3 - row |
+|---|---|---|---|---|
+| agent3 | 72.57 | | 69.38 | |
+| their Avengers, K=30 (shipped config) | 72.01 | +0.56 [-0.06, +1.10] | 68.10 | +1.28 [+0.67, +1.89] |
+| their Avengers, K=32 (CLI default) | 72.36 | +0.22 [-0.35, +0.77] | 68.10 | +1.28 [+0.62, +1.96] |
+| their Avengers, K=64 | 72.25 | +0.33 [-0.45, +1.05] | 68.83 | +0.55 [-0.06, +1.14] |
+| reported in the paper (Avengers / Avengers-Pro a=1) | 71.94 | | 68.58 | |
+
+| AvgAcc, 15 splits | small: agent3 | best simple baseline | paired | flagship: agent3 | best simple baseline | paired |
+|---|---|---|---|---|---|---|
+| Qwen3, question (search setting) | 72.62 | 72.25 K=64 | +0.37 [-0.15, +0.88] | 69.72 | 69.32 K=30 | +0.40 [+0.19, +0.62] |
+| Qwen3, full prompt | 72.67 | 72.22 dsroute C=10 | +0.45 [-0.11, +0.98] | 69.56 | 69.44 KNN k=160 | +0.11 [-0.26, +0.55] |
+| gte, question | 72.53 | 72.14 dsroute C=1 | +0.39 [-0.15, +1.03] | 69.35 | 69.41 KNN k=160 | -0.06 [-0.38, +0.26] |
+| gte, full prompt (paper setting) | 72.72 | 72.53 KNN k=160 | +0.19 [-0.34, +0.71] | 69.45 | 69.89 logreg C=0.3 | -0.44 [-0.95, +0.06] |
+
+- **Against LLMRouterBench's own Avengers in the paper's setting**: on the small pool agent3 is 0.2-0.6 above it on the paper's
+  5 seeds, every interval includes 0 (15 splits: +0.63 [+0.18, +1.04], +0.43 [-0.03, +0.85], +0.49 [-0.06, +1.01] for
+  K = 30 / 32 / 64). On flagship it is 0.6-1.3 above, CI above 0 for K = 30 and 32 (all three on 15 splits). Their code gives
+  72.0-72.4 and 68.1-68.8 where the paper reports 71.94 and 68.58, so the setting is reproduced.
+- **Against our simple baselines in the paper's setting agent3 does not win**: a tie on small (CI above 0 against 10 of 16) and
+  below per-model logistic regression on flagship (not significant; ahead in 3 of 15 splits, CI above 0 against 9 of 16).
+- agent3 itself barely moves (72.5-72.7 on small under all four embeddings); the simple baselines get stronger with gte +
+  full prompt.
+- **Pipeline check.** Their pipeline and our harness use the same test splits and labels; routers without k-means (KNN,
+  logreg, dsroute) give the same AvgAcc on every seed. Routers with k-means change, by up to 1-2 points on one split and
+  ~0.3 on the 15-split mean, because the training rows arrive in a different order. With this order K=64 reaches 72.25 on
+  the search embedding, so the small-pool lead reported above (+0.64 [+0.09, +1.22], CI above 0 against every baseline) is
+  +0.37 [-0.15, +0.88] here, CI above 0 against 14 of 16. The bootstrap intervals do not cover this k-means noise.
+- Caveats: agent3 was designed on the Qwen3 question embedding and is not re-tuned; the best baseline is picked among 16
+  after the fact; a search run directly in the paper's setting is untested. The paper's trained routers (EmbedLLM, MODEL-SAT,
+  GraphRouter, RouterDC) were not rerun; their code is in LLMRouterBench but each needs its own training. Prompts are cut at
+  25,000 tokens with the model tokenizer (paper: tiktoken).
