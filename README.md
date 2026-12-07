@@ -2,65 +2,68 @@
 
 Can coding agents discover better LLM routing algorithms? Claude Code agents (Opus 5.5) get an offline routing
 environment built from [LLMRouterBench](https://github.com/ynulihao/LLMRouterBench) (precomputed correctness of every
-model on every query) and one hour to design a router. The agent only runs at design time; the result is a plain
-`router.py`. Focus: queries that only 1-3 models in the pool answer correctly ("rare experts").
+model on every query) and 100 minutes to design a router. The agent only runs at design time; the result is a plain
+`router.py`, which is then scored inside LLMRouterBench's own pipeline.
 
-Result (round r3, 2026-12-06, search on the LLMRouterBench paper metric): with the embedding the search used
-(Qwen3-Embedding-4B of the question) the router in `results/r3/agent3/` is above every baseline under the paper protocol
-as a point estimate, AvgAcc 72.6 vs 72.25 on the 20-model pool (not significant) and 69.7 vs 69.3 on an unseen 13-model
-pool (15 splits). In the paper's own setting (gte-Qwen2-7B-instruct of the full prompt), run inside LLMRouterBench's own
-pipeline, it is 0.2-0.6 above LLMRouterBench's Avengers on the paper's 5 seeds (not significant; 72.57 vs 72.0-72.4) and
-ties our best simple baseline (72.7 vs 72.5); on the other pool it is above Avengers and below logistic regression (69.5
-vs 69.9). It also does not win with half the training data or on unseen benchmarks. Details: [RESULTS.md](RESULTS.md).
+Result (run r4, 2026-12-06, four agents): in the paper's setting (20 small models, 15 benchmarks, its five 70/30 splits)
+the four routers reach AvgAcc 72.8-73.0, above every router the paper reports (best: Avengers 71.94) and just under its
+Dataset Oracle (73.10). About half of that margin is also reached by a tuned KNN or logistic regression (72.3), and none
+of the four passes the criterion fixed before the search: on the small pool no interval against the best baseline
+excludes 0, and on an unseen 13-model pool logistic regression stays on top. Details: [RESULTS.md](RESULTS.md).
 
 ## Design
-- **Search pool**: 20 ~8B models x 15 benchmarks, 11,467 queries. Test = LLMRouterBench's own 70/30 split (seed 42);
-  the 70% is split again into `fit` / `val` for the agent.
-- **Router interface** (`agent_base/arlib.py`): `fit(train, ctx)` and `score(queries) -> [n, M]`. At routing time a
-  router sees only the embedding (Qwen3-Embedding-4B), question text and prompt.
-- **Objective**: `J = avg_acc + 0.5 * rare_recall@1`; agents search with 5-fold CV (`agent_base/evaluate.py`).
-- **Hidden scoring** (`code/hidden_eval.py`): test split, leave-one-benchmark-out on it, and a different pool
-  (13 API models, 10 benchmarks) the agents never see.
-- **Sandbox** (`harness/run_agent.sh`): apptainer container that mounts only the agent's workspace, one GPU each.
-- **Round r3** searched on the paper's AvgAcc under its protocol instead of J (five 70/30 splits, `code/paper_splits.py`,
-  `code/paper_protocol.py`); its prompt is `results/r3/prompt.md`. The r3 search workspace is not in the repo.
+- **Pools**: `small` = 20 ~8B models x 15 benchmarks, 11,467 queries (the search pool); `flagship` = 13 API models x 10
+  benchmarks (never shown to the agents).
+- **What an agent sees** (`agent_base/`): the 8,021 queries of LLMRouterBench's seed-42 training part, with the paper's
+  query embedding (gte-Qwen2-7B-instruct of the full prompt) and every model's 0/1 score. The 3,446 test queries of that
+  split and the flagship pool stay in `hidden/`.
+- **Router interface** (`agent_base/arlib.py`): `fit(train, ctx)` and `score(queries) -> [n, M]`. At routing time a router
+  sees only the embedding, the question text and the prompt.
+- **Agent evaluator** (`agent_base/evaluate.py`): the paper's protocol on the visible data. 10 development 70/30 splits,
+  10 separate `--confirm` splits, router seeds, paired bootstrap against the stored picks of every baseline.
+- **Prompt** (`harness/prompt_template.md`; as sent: `results/r4/prompt.md`): baseline table, what is already known, and
+  the win criterion.
+- **Sandbox** (`harness/run_agent.sh`): apptainer container that mounts only the agent's workspace; one agent per node.
+- **Final scoring** (`code/node_lrb.sh`, `lrb_pipeline.py`, `lrb_compare.py`): every submitted router is refitted inside
+  LLMRouterBench's adaptor and evaluation code, on the paper's 5 splits and 10 fresh ones with 3 router seeds, on both
+  pools, next to LLMRouterBench's own Avengers and the full baseline sweep.
+- **Criterion, fixed before the search**: a router wins only if its paired 95% interval against the best baseline (picked
+  after the fact) lies above 0 on the 10 fresh splits of the small pool and on the flagship pool.
 
 ## Layout
 | path | content |
 |---|---|
-| `agent_base/` | what an agent starts with: `arlib.py`, `evaluate.py`, KNN starter `router.py` (data is generated) |
-| `harness/` | task prompt template, sandbox launcher, re-prompt loop |
-| `code/` | environment build, embeddings, baselines, hidden scoring, bootstrap analysis, audit; `lrb_pipeline.py` runs a router inside LLMRouterBench's own adaptor + evaluation |
-| `results/r3/` | agent3: submitted router, `NOTES.md`, every evaluated snapshot (`history/`), `eval_log.jsonl`, hidden-test JSON; ablation tables; the exact prompt |
+| `agent_base/` | what an agent starts with: `arlib.py`, `evaluate.py`, k-means starter `router.py`, `baselines/` (data and baseline picks are generated) |
+| `harness/` | prompt template, re-prompt text, sandbox launcher, re-prompt loop |
+| `code/` | environment build, embedding, baselines, agent launch, progress and audit, scoring inside LLMRouterBench's pipeline, report scripts |
+| `results/r4/` | per agent: submitted router, `NOTES.md`, every evaluated snapshot (`history/`), `eval_log.jsonl`; `compare.md` (final scoring), `paper_figure.*`, the exact prompt |
 | `config.sh` | site paths (container, Claude Code binary, token file); override in `config.local.sh` |
+
+`code/baselines/prev_agent.py` is the best router of an earlier search on a weaker setup. The agents had it as one of
+the baselines. Earlier rounds (r1-r3) are in the git history only.
 
 ## Run
 Needs apptainer, a container with numpy/scipy/pandas/scikit-learn/torch/transformers, the Claude Code binary and an
-OAuth token file. Steps 3-6 run on a GPU node.
+OAuth token file. Steps 3-6 run on GPU nodes, the python commands inside the container.
 
 ```bash
-git clone https://github.com/ynulihao/LLMRouterBench.git        # 1. loader + configs
-# 2. download bench-release.tar.gz (HF: NPULH/LLMRouterBench) and extract it to raw/bench-release;
-#    put Qwen/Qwen3-Embedding-4B in models/; then:
+git clone https://github.com/ynulihao/LLMRouterBench.git        # 1. loader, configs, their pipeline
+# 2. extract bench-release.tar.gz (HF: NPULH/LLMRouterBench) to raw/bench-release;
+#    put Alibaba-NLP/gte-Qwen2-7B-instruct in models/; then:
 python code/build_env.py                                         #    -> hidden/pools (needs pandas, pyyaml, loguru)
-bash code/node_embed.sh                                          # 3. embeddings + agent_base/data
-bash code/node_baselines.sh && python code/make_prompt.py 60     # 4. baseline CV table -> harness/prompt.md
-bash code/launch_agents.sh run1 60 4                             # 5. 4 agents, 60 min
-bash code/node_hidden_eval.sh hidden/evals/run1 agent0=runs/run1/agent0/work/submission/router.py   # 6. one spec per router
-python code/analyze.py out.md knn80 knn80=hidden/evals/baselines/knn80 agent0=hidden/evals/run1/agent0   # paired bootstrap
-python code/audit.py runs/run1                                   # network calls, hard-coded names, edited scorer files
-```
-
-Comparison inside LLMRouterBench's own pipeline (their adaptor, split, Avengers router and evaluation, unchanged), in the
-paper's embedding setting; put `Alibaba-NLP/gte-Qwen2-7B-instruct` in `models/`:
-```bash
-bash code/node_embed_alt.sh gte_prompt=models/gte-Qwen2-7B-instruct:prompt     # their embedding API is not public
-python code/emb_jobs.py > jobs.txt && bash code/node_lrb.sh hidden/evals/lrb jobs.txt gte_prompt
-python code/emb_report.py                                                      # -> results/r3/embedding.md
+bash code/node_embed.sh gte_prompt=models/gte-Qwen2-7B-instruct:prompt   # 3. the paper's embedding (their API is not public)
+python code/export_agent_data.py                                 #    -> agent_base/data
+bash code/node_baselines.sh && python code/make_prompt.py 100    # 4. baseline picks -> agent_base/refs, harness/prompt.md
+AGENT_CONTINUE=continue.md AGENT_THREADS=16 bash code/launch_nodes.sh r4 100 NODE0 NODE1 NODE2 NODE3   # 5. from the login node
+python code/progress.py runs/r4; python code/audit.py runs/r4    #    progress; network calls, hard-coded names, edited scorer files
+# copy runs/r4/agent*/work/{submission,history,eval_log.jsonl} to results/r4/agent*/, then:
+python code/lrb_jobs.py r4 4 > jobs.txt && bash code/node_lrb.sh hidden/evals/lrb jobs.txt    # 6. final scoring
+python code/lrb_compare.py results/r4/compare.md r4a             # 7. tables and verdict (login node)
+python code/lrb_figure.py results/r4/paper_figure && python code/lrb_figure_plot.py results/r4/paper_figure
 ```
 
 ## Known issues
-- The re-prompt loop in `harness/solve.sh` restarts an agent that ends its turn early; one agent ended 140 near-empty
-  turns this way. Stop after a few turns without tool calls before running again.
-- `code/node_embed.sh` was reorganised after the run and not re-run (re-embedding would change the numbers slightly).
-- Raw data, embeddings, hidden splits and agent transcripts are not in the repo.
+- The file names were tidied after the run (no `_v3` suffixes, `prev_agent` as a plain baseline). The report scripts
+  were rerun afterwards; the node scripts (steps 3-6) were not.
+- Raw data, embeddings, hidden splits, baseline picks and agent transcripts are not in the repo.
+- The paper's trained routers (EmbedLLM, GraphRouter, RouterDC, MODEL-SAT) were not rerun; their numbers are the paper's.

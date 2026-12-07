@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compute node. The comparison inside LLMRouterBench's own pipeline (see lrb_pipeline.py).
-# usage: node_lrb.sh OUT_DIR JOBS_FILE [EMB_TAG ...]     JOBS_FILE (emb_jobs.py) lines: POOL METHOD[:router.py] SEEDS(comma) [LRB_ENV]
+# usage: node_lrb.sh OUT_DIR JOBS_FILE [EMB_TAG ...]     JOBS_FILE (lrb_jobs.py) lines: POOL METHOD[:router.py] SEEDS(comma) [LRB_ENV]
 # Step 1 is their README command, unchanged, for every (pool, seed); step 2 runs every job under every embedding tag
 # (default gte_prompt), PP_PAR in parallel with HE_THREADS threads each. Finished (tag, pool, seed, method) are skipped.
 source "$(dirname "$(readlink -f "$0")")/../config.sh"
@@ -20,7 +20,7 @@ i=0
 for tag in "${@:-gte_prompt}"; do
   while read -r pool method seeds env; do
     ( export APPTAINERENV_AR_EMB=$tag APPTAINERENV_LRB_ENV=$env APPTAINERENV_CUDA_VISIBLE_DEVICES=${AR_GPUS[$((i % ${#AR_GPUS[@]}))]}
-      n=$tag.$pool.${method%%:*}.${seeds%%,*}
+      n=$tag.$pool.${method%%:*}.${seeds%%,*}${env:+.${env//[^A-Za-z0-9_=.]/_}}
       run python "$AR/code/lrb_pipeline.py" $pool $method "$OUT" ${seeds//,/ } > "$OUT/_run.$n.log" 2>&1; echo "$n exit $?" >> "$OUT/_status" ) &
     i=$((i+1)); [ "$(jobs -rp | wc -l)" -ge "$PAR" ] && wait -n
   done < "$JOBS"

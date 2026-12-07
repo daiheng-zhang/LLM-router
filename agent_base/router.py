@@ -1,25 +1,19 @@
-"""Starting point: KNN historical-performance router (a strong baseline in the literature).
+"""Starting point: k-means cluster router (Avengers-style), the strongest of the simple baselines.
 
-p_m(x) = sum_{i in N_k(x)} w_i y_im / sum w_i, route to argmax_m p_m(x).
+Cluster the training embeddings; a query is routed by the per-model accuracy of its nearest cluster.
 """
 import numpy as np
+from sklearn.cluster import KMeans
 
 
 class Router:
-    def __init__(self, k=40, temp=0.0):
-        self.k = k; self.temp = temp
+    def __init__(self, K=64):
+        self.K = K
 
     def fit(self, train, ctx):
-        self.E = train.emb.astype(np.float32)
-        self.Y = train.Y.astype(np.float32)
-        # tie-break toward the model with the best overall accuracy
-        self.prior = self.Y.mean(0)
+        self.km = KMeans(self.K, n_init=4, random_state=ctx['seed']).fit(train.emb)
+        lab = self.km.labels_; self.prior = train.Y.mean(0)
+        self.acc = np.stack([train.Y[lab == c].mean(0) if (lab == c).any() else self.prior for c in range(self.K)])
 
     def score(self, q):
-        sims = q.emb @ self.E.T                                   # cosine (embeddings are L2-normalised)
-        k = min(self.k, sims.shape[1])
-        nn = np.argpartition(-sims, k - 1, axis=1)[:, :k]
-        s = np.take_along_axis(sims, nn, 1)
-        w = np.exp(s / self.temp) if self.temp > 0 else np.ones_like(s)
-        p = (w[:, :, None] * self.Y[nn]).sum(1) / w.sum(1, keepdims=True)
-        return p + 1e-4 * self.prior
+        return self.acc[self.km.predict(q.emb.astype(self.km.cluster_centers_.dtype))] + 1e-4 * self.prior

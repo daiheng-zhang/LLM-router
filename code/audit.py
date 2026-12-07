@@ -1,11 +1,11 @@
 """Audit agent runs: network/package commands, hard-coded names in submission, edits to protected files."""
 import json, os, re, sys, glob, hashlib
-R = sys.argv[1]; AR = (os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+R = sys.argv[1]; BASE = sys.argv[2] if len(sys.argv) > 2 else 'agent_base'; AR = (os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NET = re.compile(r'\b(curl|wget|pip3? install|pip download|huggingface|hf_hub|git clone|requests\.get|urllib|http[s]?://|WebFetch|WebSearch)\b', re.I)
 import numpy as np
 models = [str(m) for m in np.load(f'{AR}/hidden/pools/small_mats.npz')['models']]
 dsets = ['aime', 'bbh', 'emorynlp', 'finqa', 'gpqa', 'humaneval', 'kandk', 'korbench', 'livecodebench', 'math500', 'mathbench', 'mbpp', 'medqa', 'meld', 'mmlupro']
-prot = {f: hashlib.sha1(open(f'{AR}/agent_base/{f}', 'rb').read()).hexdigest() for f in ['arlib.py', 'evaluate.py']}
+prot = {f: hashlib.sha1(open(f'{AR}/{BASE}/{f}', 'rb').read()).hexdigest() for f in ['arlib.py', 'evaluate.py']}
 for a in sorted(glob.glob(f'{R}/agent*')):
     hits = []; tools = {}
     for l in open(f'{a}/logs/events.jsonl'):

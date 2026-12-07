@@ -11,7 +11,7 @@ CORRECT = 0.5   # a model "answers correctly" when its score is > 0.5
 @dataclass
 class RouteData:
     model_names: List[str]           # M candidate models (pool can differ between environments)
-    emb: np.ndarray                  # [n, d] float32, L2-normalised query embeddings (Qwen3-Embedding-4B)
+    emb: np.ndarray                  # [n, d] float32, L2-normalised embedding of the full prompt (gte-Qwen2-7B-instruct, 3584-d)
     text: List[str]                  # raw question text (origin_query)
     prompt: List[str]                # full prompt sent to the models (template + question)
     dataset: Optional[List[str]] = None   # benchmark name; ONLY given for training data, None at routing time

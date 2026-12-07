@@ -1,83 +1,84 @@
-# Ablation and robustness of r3 agent3 (2026-12-06)
-207 refits on the hidden pools (`code/r3a3_variants.py`, `code/ablate*.py`; all tables: results/r3/ablation.md). The variant
-file reproduces the scored submission pick for pick. Differences are paired, 95% bootstrap CI over queries.
+# Run r4 (2026-12-06): four agents search for a router in the paper's setting
 
-| AvgAcc | small | flagship |
+Setup: [README.md](README.md). Four nodes, one Opus 5.5 agent each, 100-minute budget (they stopped after 45-75 min;
+API-list cost $269). Audit clean: no network calls, no hard-coded model or benchmark names, scorer files untouched.
+`--confirm` calls: 2 / 3 / 2 / 2. All four `NOTES.md` say "no reliable win over KNN k=160".
+
+## Routers (`results/r4/agent*/submission/`)
+| agent | method | gradient training |
 |---|---|---|
-| agent3 as scored (5 paper seeds, router seed 0) | 72.83 | 69.63 |
-| agent3, mean of router seeds 0-4 | 72.65 | 69.58 |
-| agent3, 10 fresh splits | 72.65 | 69.77 |
-| agent3, all 15 splits | 72.71 | 69.72 |
-| best baseline, all 15 splits | 72.07 (dsroute) | 69.25 (K=32) |
-| difficulty curves only (DCR, no k-means expert), 15 splits | 72.76 | 69.30 |
-| k-means expert only, 15 splits | 71.77 | 69.36 |
+| agent0 | LGK: KNN (k=80) shrunk toward the model's accuracy on the query's benchmark, averaged with kernel ridge regression | no (closed form) |
+| agent1 | mean of 10 small MLPs, averaged with KNN over k = 80 / 160 / 320 | yes |
+| agent2 | KNN k=160 + 4 MLPs + KNN k=160 in a 128-d metric trained with a listwise routing loss | yes |
+| agent3 | SKR-L: softmax similarity kernel + shrinkage toward benchmark accuracy + prompt-length term | no (3 constants) |
 
-- **The win holds on fresh splits, a little smaller.** On 10 new splits agent3 is above all 12 rerun baselines as a point
-  estimate on both pools; CI above 0 for 10/12 on small (not dsroute C=1 +0.37 [-0.15, +0.89], C=10 +0.52 [-0.10, +1.17])
-  and 12/12 on flagship. Over all 15 splits the CI is above 0 against all 12 on both pools (small +0.64 over dsroute,
-  flagship +0.48 over K=32). The scored 72.83 is about 0.2 lucky: seed 0 is the best of 5 router seeds and the submitted
-  constants sit at the top of the jitter distribution below.
-- **agent3 over the other agents is mostly split luck on small**: fresh splits 72.65 vs 72.62 / 72.50 / 72.33 (agents 0 /
-  1 / 2), none significant. On flagship it stays ahead of all three (+0.3 to +0.5 over 15 splits).
-- **Components (5 paper seeds).** Benchmark conditioning matters most: without it -1.87 [-2.66, -1.08] on small (-0.37
-  n.s. flagship). k-means expert alone -1.07 [-1.69, -0.45] / -0.45 [-0.73, -0.18]. DCR alone -0.15 / -0.38, both n.s.;
-  over 15 splits the k-means half adds nothing on small (-0.05) and +0.42 [+0.04, +0.79] on flagship. DCR built up:
-  benchmark prior only 71.94 (= dsroute) -> +difficulty h 72.31 -> +effort c 72.57 -> +local advantage 72.67; no single
-  step is significant, the sum is (+0.74 [+0.04, +1.40]). hard@1 goes 23.9 -> 28.4 (+4.5 [+2.3, +6.6]), most of it from h.
-  Averaging the three nested feature sets is worth 0.2-0.3 on small, nothing on flagship; partial pooling of slopes: n.s.
-- **Little depends on the prompt template.** Benchmark posterior from the embedding instead of TF-IDF of the prompt:
-  -0.39 [-0.84, -0.01] on the paper seeds but +0.05 n.s. over 15 splits on small, -0.25 [-0.45, -0.07] on flagship.
-- **Hyper-parameters are flat.** 23 one-at-a-time changes (x0.1 to x10): -0.56 to +0.06 on small, only 16 clusters and
-  cluster weight 0.75 significantly worse. 30 joint jitters (all 9 constants x[0.5, 2]): 72.21-72.94 (median 72.56) small,
-  69.30-69.61 flagship. All 53 stay above every baseline as point estimates on both pools.
-- **Model pool.** Random half of the models, 5 draws: above the after-the-fact best baseline in 3/5 draws on each pool
-  (CI above 0 in 2/5), never significantly below.
-- **Where it does not win.** (1) Less data: with 50% / 25% / 10% of the training part it is +0.18 / -0.12 / -0.70 against
-  the best baseline at that size on small (+0.14 / -0.11 / -0.39 flagship), all n.s.; the gain needs the full ~8k queries.
-  (2) Unseen benchmark (leave one out, all its queries): on small every router is below best single, agent3 -1.79
-  [-3.00, -0.62], baselines -2.3 to -3.4; on flagship agent3 -0.66 n.s., and benchmark conditioning costs -1.30
-  [-2.10, -0.48]. agent3 is not significantly below any baseline router there.
-- Caveats: the CIs hold the splits fixed, and split assignment adds noise of its own (KNN k=80 vs K=32 on flagship: -1.07
-  on the paper seeds, -0.09 on the fresh ones). Fresh splits reuse the same queries. Cost-aware metrics are untested.
+All four are smoothed neighbourhood averages on the paper's embedding. One fit takes seconds.
 
-# r3 agent3 in the paper's embedding setting, inside LLMRouterBench's own pipeline (2026-12-06)
-The paper embeds the full prompt with gte-Qwen2-7B-instruct; the search and everything above used Qwen3-Embedding-4B of the
-question text. This comparison reuses LLMRouterBench's code unchanged: its adaptor writes the data and the 70/30 split, and
-the main program of its `simple_cluster_router.py` loads them, routes the test queries and scores them. Its Avengers router
-runs as is; agent3's router (unchanged) and our 16 simple baselines are plugged into the same program by replacing two
-methods (`code/lrb_pipeline.py`, `code/node_lrb.sh`). Its embedding API is not reachable from here, so embeddings are
-computed locally (`code/embed_alt.py`) and passed through its embedding cache. 5 paper seeds + 10 fresh splits, four
-embeddings; all tables: results/r3/embedding.md.
+## Final scoring inside LLMRouterBench's pipeline (`results/r4/compare.md`)
+AvgAcc in %, mean of 3 router seeds. Small pool = 20 models x 15 benchmarks. Flagship pool = 13 models x 10 benchmarks,
+never shown to the agents. Differences are paired, with a 95% bootstrap interval over queries and router seeds; `*` = the
+interval excludes 0. `prev_agent` is the router of an earlier search, which the agents had in their baseline table.
 
-| paper setting, paper's 5 seeds | small | agent3 - row | flagship | agent3 - row |
+| router | small: paper's 5 seeds | 10 fresh | all 15 | vs prev_agent, 10 fresh | vs KNN k=160, 10 fresh | flagship, all 15 | vs logreg C=0.3, all 15 |
+|---|---|---|---|---|---|---|---|
+| agent0 | 72.78 | 72.96 | 72.90 | +0.22 [-0.29, +0.70] | +0.33 [-0.14, +0.86] | 69.73 | -0.17 [-0.59, +0.25] |
+| agent1 | 72.97 | 73.06 | 73.03 | +0.31 [-0.23, +0.81] | +0.43 [+0.06, +0.84]* | 69.59 | -0.30 [-0.73, +0.15] |
+| agent2 | 72.86 | 73.21 | 73.10 | +0.47 [-0.01, +0.95] | +0.58 [+0.23, +1.01]* | 69.63 | -0.26 [-0.67, +0.15] |
+| agent3 | 72.95 | 73.18 | 73.11 | +0.44 [-0.04, +0.93] | +0.55 [+0.07, +1.08]* | 69.32 | -0.57 [-1.08, -0.03]* |
+| prev_agent | 72.53 | 72.75 | 72.67 | | | 69.46 | |
+| KNN k=160 | 72.33 | 72.63 | 72.53 | | | 69.20 | |
+| logistic regression, C=1 (small) / C=0.3 (flagship) | 72.35 | 72.46 | 72.42 | | | 69.89 | |
+| LLMRouterBench Avengers, K=30 / 32 / 64 (their code) | 72.01 / 72.18 / 71.99 | 72.23 / 72.19 / 72.34 | 72.15 / 72.19 / 72.23 | | | 68.31 / 68.31 / 68.81 | |
+| paper: Avengers / MODEL-SAT / EmbedLLM / GraphRouter | 71.94 / 71.88 / 71.24 / 70.29 | | | | | Avengers-Pro 68.58 (5 seeds) | |
+| paper: Dataset Oracle | 73.10 | | | | | 69.16 (5 seeds) | |
+
+- **Verdict under the criterion fixed before the search: no win, for all four.** The criterion asks for an interval above 0
+  against the best baseline, picked after the fact, on the 10 fresh splits of the small pool and on the flagship pool. On
+  the small pool the best baseline is `prev_agent`, and no interval against it excludes 0. On the flagship pool plain
+  per-model logistic regression stays on top, and agent3 is significantly below it.
+- **Small pool: a small real gain over the simple baselines and over LLMRouterBench's Avengers.** On all 15 splits agents
+  1-3 are +0.50 to +0.58 above KNN k=160 and all four are +0.7 to +0.95 above the Avengers for every K (intervals above 0).
+  On the paper's 5 seeds alone they score 72.8-73.0 against 72.0-72.2 for our rerun of the Avengers (the paper reports
+  71.94); that difference is significant for agents 1-3 for every K. Against the best simple baseline on those 5 seeds
+  (logreg C=1, +0.4 to +0.6) no interval excludes 0.
+- **Weakest point of that gain**: only the seed-42 test queries were never shown to the agents. The other splits re-draw
+  from queries they developed on (the router is refitted, the design is not). On seed 42 the agents score 72.29 / 71.65 /
+  71.64 / 72.36, against 72.14 for `prev_agent` and 71.69 for the best simple baseline; every interval against these two includes 0.
+- **Flagship pool**: all four are above the Avengers (+0.5 to +1.4, intervals above 0) and agents 0-2 are above KNN k=160
+  (+0.4 to +0.5, intervals above 0), but nothing beats logreg C=0.3 (69.89).
+- **Where the limit seems to be** (agent1's measurement): for near-duplicate queries the per-model residuals, after removing
+  the benchmark effect, correlate only 0.20. Most of the 18 points between Dataset Oracle and Oracle is per-query
+  randomness that the embedding cannot predict. By the agents' own ablations their gains come from averaging estimators
+  and from benchmarks with sub-tasks (bbh, korbench), not from a new per-query signal.
+- The agents' own `--confirm` estimates against KNN k=160 (-0.11 / +0.15 / +0.41 / +0.29) rank the four routers the way
+  the hidden scoring does.
+- Not run: the paper's trained routers (EmbedLLM, MODEL-SAT, GraphRouter, RouterDC). Their numbers are the paper's.
+
+## Against the paper's "Performance metrics on LLMRouterBench" figure
+![four metrics next to the paper's figure](results/r4/paper_figure.png)
+
+arXiv 2601.07206v1, Fig. 4; small pool, the paper's 5 seeds, the figure's own arithmetic (`code/lrb_figure.py`, table in
+`results/r4/paper_figure.md`). Our rerun of their Avengers lands on the figure's bar, and so does the recomputed Dataset
+Oracle (73.10 / 69.25 / 8.30 / 20.71).
+
+| | AvgAcc | Gain@R | Gain@B | Gap@O |
 |---|---|---|---|---|
-| agent3 | 72.57 | | 69.38 | |
-| their Avengers, K=30 (shipped config) | 72.01 | +0.56 [-0.06, +1.10] | 68.10 | +1.28 [+0.67, +1.89] |
-| their Avengers, K=32 (CLI default) | 72.36 | +0.22 [-0.35, +0.77] | 68.10 | +1.28 [+0.62, +1.96] |
-| their Avengers, K=64 | 72.25 | +0.33 [-0.45, +1.05] | 68.83 | +0.55 [-0.06, +1.14] |
-| reported in the paper (Avengers / Avengers-Pro a=1) | 71.94 | | 68.58 | |
+| paper: RouterDC† | 61.33 | 46.6 | -8.8 | 33.3 |
+| paper: GraphRouter† | 70.29 | 63.6 | 3.9 | 23.7 |
+| paper: EmbedLLM† | 71.24 | 66.2 | 5.4 | 22.8 |
+| paper: MODEL-SAT† | 71.88 | 64.4 | 6.5 | 22.1 |
+| paper: Avengers | 71.94 | 64.6 | 6.7 | 22.0 |
+| Avengers, their code rerun (K=30) | 72.01 | 64.58 | 6.72 | 21.92 |
+| KNN k=160 | 72.33 | 65.88 | 7.25 | 21.54 |
+| logistic regression C=1 | 72.35 | 65.27 | 7.33 | 21.52 |
+| prev_agent | 72.53 | 65.97 | 7.57 | 21.35 |
+| agent0 | 72.78 | 66.62 | 7.97 | 21.05 |
+| agent1 | 72.97 | 67.52 | 8.24 | 20.84 |
+| agent2 | 72.86 | 67.23 | 7.96 | 20.98 |
+| agent3 | 72.95 | 67.27 | 8.20 | 20.84 |
+| paper: Dataset Oracle | 73.10 | 69.3 | 8.3 | 20.7 |
 
-| AvgAcc, 15 splits | small: agent3 | best simple baseline | paired | flagship: agent3 | best simple baseline | paired |
-|---|---|---|---|---|---|---|
-| Qwen3, question (search setting) | 72.62 | 72.25 K=64 | +0.37 [-0.15, +0.88] | 69.72 | 69.32 K=30 | +0.40 [+0.19, +0.62] |
-| Qwen3, full prompt | 72.67 | 72.22 dsroute C=10 | +0.45 [-0.11, +0.98] | 69.56 | 69.44 KNN k=160 | +0.11 [-0.26, +0.55] |
-| gte, question | 72.53 | 72.14 dsroute C=1 | +0.39 [-0.15, +1.03] | 69.35 | 69.41 KNN k=160 | -0.06 [-0.38, +0.26] |
-| gte, full prompt (paper setting) | 72.72 | 72.53 KNN k=160 | +0.19 [-0.34, +0.71] | 69.45 | 69.89 logreg C=0.3 | -0.44 [-0.95, +0.06] |
-
-- **Against LLMRouterBench's own Avengers in the paper's setting**: on the small pool agent3 is 0.2-0.6 above it on the paper's
-  5 seeds, every interval includes 0 (15 splits: +0.63 [+0.18, +1.04], +0.43 [-0.03, +0.85], +0.49 [-0.06, +1.01] for
-  K = 30 / 32 / 64). On flagship it is 0.6-1.3 above, CI above 0 for K = 30 and 32 (all three on 15 splits). Their code gives
-  72.0-72.4 and 68.1-68.8 where the paper reports 71.94 and 68.58, so the setting is reproduced.
-- **Against our simple baselines in the paper's setting agent3 does not win**: a tie on small (CI above 0 against 10 of 16) and
-  below per-model logistic regression on flagship (not significant; ahead in 3 of 15 splits, CI above 0 against 9 of 16).
-- agent3 itself barely moves (72.5-72.7 on small under all four embeddings); the simple baselines get stronger with gte +
-  full prompt.
-- **Pipeline check.** Their pipeline and our harness use the same test splits and labels; routers without k-means (KNN,
-  logreg, dsroute) give the same AvgAcc on every seed. Routers with k-means change, by up to 1-2 points on one split and
-  ~0.3 on the 15-split mean, because the training rows arrive in a different order. With this order K=64 reaches 72.25 on
-  the search embedding, so the small-pool lead reported above (+0.64 [+0.09, +1.22], CI above 0 against every baseline) is
-  +0.37 [-0.15, +0.88] here, CI above 0 against 14 of 16. The bootstrap intervals do not cover this k-means noise.
-- Caveats: agent3 was designed on the Qwen3 question embedding and is not re-tuned; the best baseline is picked among 16
-  after the fact; a search run directly in the paper's setting is untested. The paper's trained routers (EmbedLLM, MODEL-SAT,
-  GraphRouter, RouterDC) were not rerun; their code is in LLMRouterBench but each needs its own training. Prompts are cut at
-  25,000 tokens with the model tokenizer (paper: tiktoken).
+† = the paper reports the peak score on the test set. The four agents are above every router of the figure on all four
+metrics and just under the Dataset Oracle. So are the simple baselines: KNN k=160 and logistic regression already beat
+the figure's routers, and the agents add 0.4-0.6 AvgAcc on top. Gain@R is dominated by AIME (Random 15.56, about 18
+test questions per split). The ratio metrics have no intervals.

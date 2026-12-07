@@ -3,7 +3,8 @@
 /hidden/
 /models/
 /LLMRouterBench/
-/agent_base/data/
+/agent_base/data
+/agent_base/refs/
 # run outputs (agent transcripts can contain account details)
 /runs/
 /logs/
@@ -11,3 +12,5 @@
 /config.local.sh
 __pycache__/
 *.pyc
+# local copies of earlier rounds
+/old/
