@@ -129,19 +129,25 @@ share of bootstrap draws in which one does, and the interval is taken over those
 
 | router | AvgAcc at alpha=1 | cost at alpha=1 | PerfGain % | CostSave % | draws |
 |---|---|---|---|---|---|
-| cluster router K=64 | 79.69 | $29.0 | -0.01 [-0.32, +0.26] | n/a | 0% |
+| Avengers-Pro, their code, K=64, top_k=1 | 79.38 | $29.4 | -0.40 [-0.77, -0.08]* | n/a | n/a |
+| Avengers-Pro, their code, K=64, top_k=3 | 79.61 | $28.7 | -0.11 [-0.31, +0.10] | n/a | n/a |
+| cluster router K=64 | 79.69 | $29.0 | -0.01 [-0.32, +0.26] | n/a | n/a |
 | benchmark classifier | 79.77 | $28.9 | +0.10 [+0.03, +0.31]* | +16.82 [+16.32, +19.42]* | 100% |
-| logistic regression C=0.3 | 79.64 | $25.6 | -0.08 [-0.38, +0.23] | n/a | 0% |
+| logistic regression C=0.3 | 79.64 | $25.6 | -0.08 [-0.38, +0.23] | n/a | n/a |
 | KNN k=160 | 79.73 | $26.8 | +0.04 [-0.33, +0.42] | +21.19 [+20.92, +31.93]* | 57% |
-| RNCA, BCE loss | 79.64 | $25.0 | -0.07 [-0.45, +0.21] | n/a | 0% |
+| RNCA, BCE loss | 79.64 | $25.0 | -0.07 [-0.45, +0.21] | n/a | n/a |
 | RNCA | 79.78 | $24.7 | +0.10 [-0.16, +0.40] | +28.38 [+27.16, +35.07]* | 76% |
 | RNCA+ | 79.84 | $24.6 | +0.17 [-0.07, +0.44] | +31.03 [+27.77, +37.18]* | 92% |
 
-- Every router matches gpt-4-1106-preview to within 0.15 points while spending $24.6 to $29.0 instead of $34.0. The
-  accuracy threshold of CostSave falls inside that band, so the metric is all-or-nothing here: logistic regression and
-  the cluster router end 0.06 and 0.01 points short of it and get no CostSave.
+- The other routers of the table match gpt-4-1106-preview to within 0.15 points while spending $24.6 to $29.0 instead of
+  $34.0. The accuracy threshold of CostSave falls inside that band, so the metric is all-or-nothing here: logistic
+  regression and the cluster router end 0.06 and 0.01 points short of it and get no CostSave (the report gives no share
+  of draws for a router whose point estimate is undefined).
+- Avengers-Pro (LLMRouterBench's code) ends 0.32 points below gpt-4-1106-preview with top_k=1 and 0.09 below with
+  top_k=3, so it has no CostSave either. Paired PerfGain, RNCA+ minus Avengers-Pro: +0.58 [+0.24, +0.99]* (top_k=1),
+  +0.29 [+0.02, +0.56]* (top_k=3). Its offline accuracy and cost agree with its own `evaluate_routing()` in all 360
+  checks.
 - RNCA+ reaches the threshold at 31.0% lower cost, in 92% of the draws. Paired with KNN k=160 the CostSave difference
   is +9.84 points [+1.65, +11.92] over the 56% of draws in which both are defined.
-- PerfGain is at most +0.17% and only the benchmark classifier's interval excludes 0.
-- Avengers-Pro (LLMRouterBench's code, K=64) is not in the table yet: its run on this pool had not finished when the
-  report was written.
+- PerfGain lies between -0.40% and +0.17%; only the intervals of the benchmark classifier (+0.10) and of Avengers-Pro
+  with top_k=1 (-0.40) exclude 0.
