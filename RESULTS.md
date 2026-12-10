@@ -151,3 +151,28 @@ share of bootstrap draws in which one does, and the interval is taken over those
   is +9.84 points [+1.65, +11.92] over the 56% of draws in which both are defined.
 - PerfGain lies between -0.40% and +0.17%; only the intervals of the benchmark classifier (+0.10) and of Avengers-Pro
   with top_k=1 (-0.40) exclude 0.
+
+## ParetoDist among the routers that were rerun
+`LRB_PARETO_SET` in `code/lrb_cost_compare.py`: S = the single models of the pool and the 101 configurations of each
+listed router; cost and AvgAcc min-max normalised over S; ParetoDist = mean L1 distance of a router's configurations to
+the nearest frontier point. Frontier and normalisation are recomputed in every bootstrap draw. LLMRouterBench does not
+state its normalisation and the value depends on S, so these numbers are comparable only with each other. Values
+below are multiplied by 100; "frontier" is the number of distinct frontier points that belong to the router.
+
+| pool, splits (frontier points) | router | ParetoDist x 100 | frontier | RNCA+ - row |
+|---|---|---|---|---|
+| flagship, 5 (90) | Avengers-Pro, their code, K=64 | 2.35 [1.26, 3.70] | 20 | -1.73 [-3.00, -0.31]* |
+| | KNN k=160 | 2.37 [1.55, 3.56] | 4 | -1.74 [-2.52, -0.64]* |
+| | RNCA+ | 0.63 [0.29, 1.55] | 67 | |
+| flagship, 15 (105) | Avengers-Pro, their code, K=64 | 2.22 [1.31, 3.36] | 24 | -1.83 [-2.92, -0.70]* |
+| | KNN k=160 | 2.09 [1.42, 3.18] | 6 | -1.70 [-2.46, -0.86]* |
+| | RNCA+ | 0.39 [0.14, 1.32] | 76 | |
+| routerbench, 15 (129) | Avengers-Pro, their code, K=64 | 1.29 [0.83, 1.57] | 19 | -1.22 [-1.50, -0.66]* |
+| | KNN k=160 | 0.77 [0.49, 1.05] | 15 | -0.70 [-0.93, -0.34]* |
+| | RNCA | 1.13 [0.94, 1.35] | 14 | -1.06 [-1.23, -0.80]* |
+| | RNCA+ | 0.07 [0.03, 0.27] | 84 | |
+
+- RNCA+ is significantly closer to the frontier than KNN and Avengers-Pro on both pools.
+- On RouterBench RNCA alone is farther from the frontier than KNN (+0.36 [+0.04, +0.74]*).
+- `results/extra/compare.md` now lists Gain@R for RouterBench, against the expected accuracy of a uniformly random
+  choice (the Random Router of the benchmark is one sampled model per query).

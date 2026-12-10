@@ -46,6 +46,15 @@ a2nca     +0.46 [+0.05, +0.88]*  +0.11 [-0.25, +0.47]  +0.07 [-0.27, +0.45]  -0.
 a2ncabce   +0.17 [-0.27, +0.55]  -0.17 [-0.55, +0.13]  -0.21 [-0.64, +0.17]  -0.33 [-0.80, +0.09]
 ```
 
+ParetoDist with S = the single models and the configurations of a2full, a2nca, knn160, avpro64t1 only (122 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                     - a2full                      - a2nca                     - knn160                  - avpro64t1
+a2full     0.0010 [0.0009, 0.0037]           76                               -0.0107 [-0.0132, -0.0074]*  -0.0059 [-0.0084, -0.0006]*  -0.0148 [-0.0180, -0.0063]*
+a2nca      0.0117 [0.0098, 0.0149]            7  +0.0107 [+0.0074, +0.0132]*                               +0.0048 [+0.0015, +0.0101]*   -0.0042 [-0.0079, +0.0040]
+knn160     0.0069 [0.0031, 0.0100]           27  +0.0059 [+0.0006, +0.0084]*  -0.0048 [-0.0101, -0.0015]*                               -0.0090 [-0.0119, -0.0034]*
+avpro64t1  0.0158 [0.0090, 0.0194]           13  +0.0148 [+0.0063, +0.0180]*   +0.0042 [-0.0040, +0.0079]  +0.0090 [+0.0034, +0.0119]*                             
+```
+
 ## fresh 10: best single = gpt-4-1106-preview, AvgAcc 79.49, cost $33.98
 
 ```
@@ -90,6 +99,15 @@ a2nca     +0.37 [+0.07, +0.73]*   +0.20 [-0.04, +0.42]   +0.16 [-0.09, +0.44]  +
 a2ncabce   +0.30 [-0.10, +0.66]   +0.13 [-0.23, +0.38]   +0.09 [-0.26, +0.40]  +0.03 [-0.31, +0.36]
 ```
 
+ParetoDist with S = the single models and the configurations of a2full, a2nca, knn160, avpro64t1 only (116 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                     - a2full                      - a2nca                     - knn160                  - avpro64t1
+a2full     0.0012 [0.0004, 0.0037]           71                               -0.0105 [-0.0123, -0.0073]*  -0.0079 [-0.0101, -0.0041]*  -0.0117 [-0.0144, -0.0060]*
+a2nca      0.0117 [0.0092, 0.0142]           16  +0.0105 [+0.0073, +0.0123]*                                +0.0027 [-0.0008, +0.0065]   -0.0012 [-0.0042, +0.0039]
+knn160     0.0090 [0.0058, 0.0120]           11  +0.0079 [+0.0041, +0.0101]*   -0.0027 [-0.0065, +0.0008]                               -0.0039 [-0.0071, -0.0001]*
+avpro64t1  0.0129 [0.0083, 0.0155]           17  +0.0117 [+0.0060, +0.0144]*   +0.0012 [-0.0039, +0.0042]  +0.0039 [+0.0001, +0.0071]*                             
+```
+
 ## all 15: best single = gpt-4-1106-preview, AvgAcc 79.70, cost $33.99
 
 ```
@@ -132,6 +150,15 @@ router                avpro64t1              avpro64t3                 logreg   
 a2full    +0.46 [+0.19, +0.79]*  +0.23 [+0.01, +0.45]*  +0.20 [+0.00, +0.42]*  +0.11 [-0.13, +0.38]
 a2nca     +0.40 [+0.11, +0.71]*   +0.17 [-0.05, +0.40]   +0.14 [-0.10, +0.40]  +0.05 [-0.21, +0.33]
 a2ncabce   +0.26 [-0.12, +0.61]   +0.03 [-0.31, +0.26]   +0.00 [-0.34, +0.31]  -0.09 [-0.43, +0.24]
+```
+
+ParetoDist with S = the single models and the configurations of a2full, a2nca, knn160, avpro64t1 only (129 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                     - a2full                      - a2nca                     - knn160                  - avpro64t1
+a2full     0.0007 [0.0003, 0.0027]           84                               -0.0106 [-0.0123, -0.0080]*  -0.0070 [-0.0093, -0.0034]*  -0.0122 [-0.0150, -0.0066]*
+a2nca      0.0113 [0.0094, 0.0135]           14  +0.0106 [+0.0080, +0.0123]*                               +0.0036 [+0.0004, +0.0074]*   -0.0016 [-0.0049, +0.0038]
+knn160     0.0077 [0.0049, 0.0105]           15  +0.0070 [+0.0034, +0.0093]*  -0.0036 [-0.0074, -0.0004]*                               -0.0052 [-0.0081, -0.0017]*
+avpro64t1  0.0129 [0.0083, 0.0157]           19  +0.0122 [+0.0066, +0.0150]*   +0.0016 [-0.0038, +0.0049]  +0.0052 [+0.0017, +0.0081]*                             
 ```
 
 ## Checks

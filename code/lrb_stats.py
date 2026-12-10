@@ -64,12 +64,14 @@ class Pool:
     def accd(s, router, view='all15'): return 100 * s.G(router)[2][:, VIEWS[view]].mean((0, 1))        # [D]
 
     def refs(s, view='paper5'):
-        """Reference rows, the paper's arithmetic: per-benchmark accuracy averaged over the splits first."""
+        """Reference rows, the paper's arithmetic: per-benchmark accuracy averaged over the splits first. random = the expected
+        accuracy of a uniformly random choice among the pool's models (the benchmark samples one model per query instead)."""
         sg = 100 * s.single[VIEWS[view]].mean(0); o = 100 * s.orc[VIEWS[view]].mean(0); b = int(sg.mean(0).argmax())
         return dict(best=sg[:, b], best_name=s.models[b], dsoracle=sg.max(1), oracle=o, random=sg.mean(1))
 
     def ratios(s, a, view='paper5'):
-        r = s.refs(view); return dict(AvgAcc=float(a.mean()), GainB=float(100 * (a / r['best'] - 1).mean()), GapO=float(100 * (1 - a / r['oracle']).mean()))
+        r = s.refs(view)
+        return dict(AvgAcc=float(a.mean()), GainR=float(100 * (a / r['random'] - 1).mean()), GainB=float(100 * (a / r['best'] - 1).mean()), GapO=float(100 * (1 - a / r['oracle']).mean()))
 
     def boot(s, a, b, view='all15'):
         """[REPS + 1, D] paired difference a - b per benchmark in points (row 0 = the point estimate); b None = a alone"""

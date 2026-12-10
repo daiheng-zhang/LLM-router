@@ -14,6 +14,8 @@ both averaged over splits and router seeds before the metrics are taken (B = bes
   ParetoDist = mean over the method's configurations of the L1 distance to the nearest point of the Pareto frontier of
       S = all single models + all configurations of all methods here, in min-max normalised (cost, accuracy) over S.
       (The paper does not state its normalisation; the value depends on which methods are in S.)
+      LRB_PARETO_SET=a,b,c in the environment adds ParetoDist with S = the single models + the configurations of a, b, c only,
+      with intervals: the frontier and the normalisation are recomputed in every bootstrap draw.
 Intervals: 1000 bootstrap draws over queries (within benchmark, one draw reused in every split a query is tested in) and over
 router seeds; differences are paired on the same draws. theta* and theta-dagger are chosen on the test data, as in the paper."""
 import os, sys, json, glob, numpy as np
@@ -21,6 +23,7 @@ AR = os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__f
 OUT, PRE = sys.argv[1], sys.argv[2]; EV = sys.argv[3] if len(sys.argv) > 3 else f'{AR}/hidden/evals/lrb'; CD = f'{EV}/cost'
 SEEDS = [42, 999, 2024, 2025, 3407] + list(range(1, 11)); REPS = 1000; A = np.round(np.arange(101) / 100, 2)
 VIEWS = {'paper 5': slice(0, 5), 'fresh 10': slice(5, 15), 'all 15': slice(0, 15)}; POOL = os.environ.get('LRB_COST_POOL', 'flagship')
+PSET = [n for n in os.environ.get('LRB_PARETO_SET', '').split(',') if n]
 T = [dict(np.load(f'{CD}/{POOL}.{s}.test.npz')) for s in SEEDS]; MODELS = [str(m) for m in T[0]['models']]
 row, ds, rows = {}, [], []
 for t in T:                                   # query identity = md5 of the query text, as in lrb_compare.py
@@ -118,6 +121,23 @@ def pareto(pts):
     return ~((c.T <= c) & (a.T >= a) & ((c.T < c) | (a.T > a))).any(1)
 
 
+def pareto_set(names, cur, sa, sc):
+    """ParetoDist when S = the single models + the configurations of `names`: ({name: [REPS + 1]}, distinct frontier points
+    of each name on the data as they are, distinct frontier points in all)"""
+    out = {n: np.zeros(REPS + 1) for n in names}; own = np.array([-1] * len(sa) + [i for i in range(len(names)) for _ in A])
+    for b in range(REPS + 1):
+        pts = np.concatenate([np.c_[sc[:, b], sa[:, b]]] + [np.c_[cur[n][1][b], cur[n][0][b]] for n in names])
+        lo, hi = pts.min(0), pts.max(0); Z = (pts - lo) / np.maximum(hi - lo, 1e-12); fr = pareto(pts); d = np.abs(Z[:, None, :] - Z[fr][None]).sum(2).min(1)
+        for i, n in enumerate(names): out[n][b] = d[own == i].mean()
+        if b == 0: uq = lambda m: len({tuple(np.round(q, 6)) for q in pts[m]}); nf = {n: uq(fr & (own == i)) for i, n in enumerate(names)}; tot = uq(fr)
+    return out, nf, tot
+
+
+def ci4(v, pm=False):
+    lo, hi = np.percentile(v[1:], [2.5, 97.5]); s = '+' if pm else ''
+    return f'{v[0]:{s}.4f} [{lo:{s}.4f}, {hi:{s}.4f}]' + ('*' if pm and (lo > 0 or hi < 0) else '')
+
+
 def table(rows_, cols):
     w = [max(len(str(c)), *(len(str(r[i])) for r in rows_)) for i, c in enumerate(cols)]
     f = lambda r: '  '.join(str(x).ljust(w[i]) if i == 0 else str(x).rjust(w[i]) for i, x in enumerate(r))
@@ -155,7 +175,15 @@ for v, sl in VIEWS.items():
     refs = [n for n in anames + ['logreg', 'knn160', 'prev_agent'] if n in ALL]
     for mk, lab in (('CostSave', 'CostSave (points)'), ('PerfGain', 'PerfGain (points)'), ('AccAtB', 'Acc@B$ (points)')):
         L += [f'Paired difference in {lab}, row - column:'] + table([[c] + [ci(met[c][mk] - met[r][mk]) for r in refs] for c in CAND], ['router'] + refs)
-    DUMP[v] = dict(best_single=MODELS[b], singles={MODELS[j]: [float(sa[j, 0]), float(sc[j, 0])] for j in range(len(MODELS))},
+    ps = None
+    if PSET:
+        names = [n for n in PSET if n in ALL]; pdist, nf, tot = pareto_set(names, cur, sa, sc); q = lambda x: [float(x[0])] + [float(y) for y in np.percentile(x[1:], [2.5, 97.5])]
+        L += [f'ParetoDist with S = the single models and the configurations of {", ".join(names)} only ({tot} distinct frontier points). '
+              'Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:']
+        L += table([[n, ci4(pdist[n]), nf[n]] + ['' if r == n else ci4(pdist[n] - pdist[r], True) for r in names] for n in names], ['router', 'ParetoDist', 'on frontier'] + [f'- {r}' for r in names])
+        ps = dict(names=names, frontier_points=tot, on_frontier=nf, dist={n: q(pdist[n]) for n in names},
+                  diff={n: {r: q(pdist[n] - pdist[r]) for r in names if r != n} for n in names})
+    DUMP[v] = dict(pareto_set=ps, best_single=MODELS[b], singles={MODELS[j]: [float(sa[j, 0]), float(sc[j, 0])] for j in range(len(MODELS))},
                    curves={n: dict(acc=cur[n][0][0].round(4).tolist(), cost=cur[n][1][0].round(4).tolist()) for n in ALL},
                    frontier=sorted({(round(float(p[0]), 4), round(float(p[1]), 4)) for p in pts[fr]}))
 L += ['## Checks', '']

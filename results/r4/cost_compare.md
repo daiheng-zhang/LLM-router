@@ -53,6 +53,14 @@ r4a2    +1.11 [+0.44, +1.76]*  +1.09 [+0.49, +1.78]*  -0.10 [-0.56, +0.47]  +0.3
 r4a3    +0.88 [+0.21, +1.43]*  +0.86 [+0.25, +1.46]*  -0.33 [-0.87, +0.24]  +0.11 [-0.48, +0.69]  +0.09 [-0.51, +0.69]
 ```
 
+ParetoDist with S = the single models and the configurations of r4a2, knn160, avpro64t1 only (90 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                       - r4a2                     - knn160                  - avpro64t1
+r4a2       0.0063 [0.0029, 0.0155]           67                               -0.0174 [-0.0252, -0.0064]*  -0.0173 [-0.0300, -0.0031]*
+knn160     0.0237 [0.0155, 0.0356]            4  +0.0174 [+0.0064, +0.0252]*                                +0.0001 [-0.0136, +0.0145]
+avpro64t1  0.0235 [0.0126, 0.0370]           20  +0.0173 [+0.0031, +0.0300]*   -0.0001 [-0.0145, +0.0136]                             
+```
+
 ## fresh 10: best single = gpt-5, AvgAcc 65.59, cost $124.93
 
 ```
@@ -102,6 +110,14 @@ r4a2    +0.89 [+0.38, +1.51]*  +0.71 [+0.15, +1.36]*   -0.22 [-0.64, +0.23]  +0.
 r4a3    +0.49 [+0.01, +1.11]*   +0.31 [-0.22, +0.96]  -0.62 [-1.16, -0.02]*   +0.05 [-0.44, +0.69]  -0.28 [-0.86, +0.31]
 ```
 
+ParetoDist with S = the single models and the configurations of r4a2, knn160, avpro64t1 only (99 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                       - r4a2                     - knn160                  - avpro64t1
+r4a2       0.0027 [0.0012, 0.0148]           75                               -0.0179 [-0.0254, -0.0077]*  -0.0193 [-0.0301, -0.0052]*
+knn160     0.0206 [0.0135, 0.0323]            5  +0.0179 [+0.0077, +0.0254]*                                -0.0014 [-0.0123, +0.0109]
+avpro64t1  0.0220 [0.0127, 0.0351]           20  +0.0193 [+0.0052, +0.0301]*   +0.0014 [-0.0109, +0.0123]                             
+```
+
 ## all 15: best single = gpt-5, AvgAcc 65.71, cost $125.16
 
 ```
@@ -149,6 +165,14 @@ r4a0    +0.94 [+0.45, +1.44]*  +0.81 [+0.33, +1.31]*   -0.24 [-0.63, +0.26]  +0.
 r4a1    +0.89 [+0.38, +1.39]*  +0.77 [+0.27, +1.26]*   -0.29 [-0.69, +0.20]  +0.36 [+0.01, +0.72]*  +0.12 [-0.27, +0.50]
 r4a2    +0.96 [+0.49, +1.50]*  +0.84 [+0.38, +1.37]*   -0.22 [-0.55, +0.25]  +0.43 [+0.14, +0.82]*  +0.19 [-0.17, +0.57]
 r4a3    +0.61 [+0.16, +1.13]*  +0.49 [+0.04, +1.01]*  -0.57 [-1.02, -0.01]*   +0.08 [-0.41, +0.65]  -0.16 [-0.68, +0.35]
+```
+
+ParetoDist with S = the single models and the configurations of r4a2, knn160, avpro64t1 only (105 distinct frontier points). Frontier and normalisation are recomputed in every bootstrap draw; the last columns are paired differences, row - column:
+```
+router                  ParetoDist  on frontier                       - r4a2                     - knn160                  - avpro64t1
+r4a2       0.0039 [0.0014, 0.0132]           76                               -0.0170 [-0.0246, -0.0086]*  -0.0183 [-0.0292, -0.0070]*
+knn160     0.0209 [0.0142, 0.0318]            6  +0.0170 [+0.0086, +0.0246]*                                -0.0013 [-0.0117, +0.0109]
+avpro64t1  0.0222 [0.0131, 0.0336]           24  +0.0183 [+0.0070, +0.0292]*   +0.0013 [-0.0109, +0.0117]                             
 ```
 
 ## Checks

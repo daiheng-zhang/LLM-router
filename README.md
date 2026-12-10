@@ -85,7 +85,8 @@ python code/extra_jobs.py main > logs/jobs_extra_main.txt && python code/extra_j
 bash code/node_extra.sh hidden/evals/lrb_gen logs/jobs_extra_main.txt logs/jobs_extra_emb.txt     # GPU node: embed, score
 bash code/node_cost_extra.sh hidden/evals/lrb_gen                # GPU node: performance-cost setting on RouterBench
 python code/extra_compare.py                                     # login node -> results/extra/compare.{md,json}
-LRB_COST_POOL=routerbench python code/lrb_cost_compare.py results/extra/cost_routerbench.md a2 hidden/evals/lrb_gen
+LRB_COST_POOL=routerbench LRB_PARETO_SET=a2full,a2nca,knn160,avpro64t1 python code/lrb_cost_compare.py results/extra/cost_routerbench.md a2 hidden/evals/lrb_gen
+LRB_PARETO_SET=r4a2,knn160,avpro64t1 python code/lrb_cost_compare.py results/r4/cost_compare.md r4a      # flagship pool, with ParetoDist among these three
 ```
 
 `code/ablation_a2.py`, `a2_analysis.py`, `a2_time.py` and `node_a2.sh` are the ablation and analysis runs of the same

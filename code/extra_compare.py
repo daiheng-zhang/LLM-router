@@ -51,7 +51,7 @@ R = cell('routerbench', 'gte_prompt'); ref = R.refs('all15'); rows = {}
 sizes = pd.read_parquet(f'{AR}/hidden/pools/routerbench_meta.parquet', columns=['dataset']).dataset.value_counts()      # the pool; R.ds holds the queries tested in some split
 NUM['routerbench'] = dict(queries=int(sizes.sum()), tested=int(len(R.ds)), models=R.models, benchmarks={n: int(sizes[n]) for n in R.dnames},
                           test_per_split=int(np.mean([len(x) for x in R.rows])), best_single=ref['best_name'], rows=rows,
-                          refs={k: dict(R.ratios(ref[k], 'all15')) for k in ('best', 'dsoracle', 'oracle')})
+                          refs={k: dict(R.ratios(ref[k], 'all15')) for k in ('random', 'best', 'dsoracle', 'oracle')})
 if R.G(FULL) is not None:
     for n in RB_ROWS:
         if R.G(n) is None: print('missing routerbench', n, flush=True); continue
@@ -76,10 +76,10 @@ L = ['# Generalisation: RouterBench and three more embedding models', '',
      '## RouterBench, gte-Qwen2-7B embedding', '',
      f'{rb["queries"]} queries, {len(rb["models"])} models, {len(rb["benchmarks"])} benchmarks (' + ', '.join(f'{k} {v}' for k, v in rb['benchmarks'].items())
      + f'); {rb["test_per_split"]} test queries per split, {rb["tested"]} queries tested in at least one split. Best single model: {rb["best_single"]}.', '']
-body = [[lab, '--', fa(rb['refs'][k]['AvgAcc']), fa(rb['refs'][k]['GainB']), fa(rb['refs'][k]['GapO']), '--', '--']
-        for lab, k in (('best single model', 'best'), ('Dataset Oracle', 'dsoracle'), ('Oracle', 'oracle'))]
-body += [[n, str(r['seeds']), fa(r['AvgAcc']), fa(r['GainB']), fa(r['GapO']), fd(r['full_minus']), fd(r['minus_best_single'])] for n, r in rows.items()]
-L += table(['run', 'router seeds', 'AvgAcc', 'Gain@B', 'Gap@O', 'RNCA+ - row', 'row - best single'], body)
+body = [[lab, '--', fa(rb['refs'][k]['AvgAcc']), fa(rb['refs'][k]['GainR']), fa(rb['refs'][k]['GainB']), fa(rb['refs'][k]['GapO']), '--', '--']
+        for lab, k in (('Random Router (expected)', 'random'), ('best single model', 'best'), ('Dataset Oracle', 'dsoracle'), ('Oracle', 'oracle'))]
+body += [[n, str(r['seeds']), fa(r['AvgAcc']), fa(r['GainR']), fa(r['GainB']), fa(r['GapO']), fd(r['full_minus']), fd(r['minus_best_single'])] for n, r in rows.items()]
+L += table(['run', 'router seeds', 'AvgAcc', 'Gain@R', 'Gain@B', 'Gap@O', 'RNCA+ - row', 'row - best single'], body)
 if 'per_benchmark' in rb:
     L += ['Per benchmark (accuracy over 15 splits):', '']
     L += table(['benchmark', 'queries', 'best single', 'Dataset Oracle', 'Oracle', 'knn160', 'logreg', 'a2knn', 'RNCA', 'RNCA+', 'RNCA - a2knn', 'RNCA+ - best single'],
