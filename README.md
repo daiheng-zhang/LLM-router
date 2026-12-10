@@ -62,6 +62,35 @@ python code/lrb_compare.py results/r4/compare.md r4a             # 7. tables and
 python code/lrb_figure.py results/r4/paper_figure && python code/lrb_figure_plot.py results/r4/paper_figure
 ```
 
+## Generalisation experiments (2026-12-09)
+Two checks of RNCA+, the router of `results/r4/agent2` (`code/ablation_a2.py` is that router with switches for its parts),
+with every setting as fixed on the small pool. Results: [results/extra/compare.md](results/extra/compare.md) and
+[results/extra/cost_routerbench.md](results/extra/cost_routerbench.md); summary in [RESULTS.md](RESULTS.md).
+
+- **A third pool, RouterBench** (`code/build_routerbench.py`): the 0-shot table of
+  [RouterBench](https://huggingface.co/datasets/withmartian/routerbench), 11 models, the seven benchmarks of its paper
+  (MMLU, HellaSwag, GSM8K, ARC-Challenge, Winogrande, MBPP, MT-Bench), 34,771 queries after dropping repeated prompts.
+  Scores and costs are RouterBench's own. The 15 splits follow LLMRouterBench's procedure with the seeds of the other
+  pools, and the files have its format, so the same pipeline scores the pool. The protocol was written down before any
+  router ran on it. `prev_agent` is left out because it needs completion-token counts.
+- **Three more embedding models** on all three pools: all-MiniLM-L6-v2 (22M parameters, 384-d), bge-large-en-v1.5 (335M,
+  1024-d), both through `code/embed_enc.py` with the models' own sentence-transformers settings, and
+  gte-Qwen2-1.5B-instruct (1536-d) through `code/embed.py`. Tags: `minilm_prompt`, `bgel_prompt`, `gte15_prompt`.
+
+```bash
+bash code/fetch_extra.sh                                         # RouterBench table and the three models (login node)
+python -I code/build_routerbench.py hidden/evals/lrb             # pool files and split files (the table is a pickle)
+mkdir -p hidden/evals/lrb_gen && ln -s ../lrb/data hidden/evals/lrb_gen/data
+python code/extra_jobs.py main > logs/jobs_extra_main.txt && python code/extra_jobs.py emb > logs/jobs_extra_emb.txt
+bash code/node_extra.sh hidden/evals/lrb_gen logs/jobs_extra_main.txt logs/jobs_extra_emb.txt     # GPU node: embed, score
+bash code/node_cost_extra.sh hidden/evals/lrb_gen                # GPU node: performance-cost setting on RouterBench
+python code/extra_compare.py                                     # login node -> results/extra/compare.{md,json}
+LRB_COST_POOL=routerbench python code/lrb_cost_compare.py results/extra/cost_routerbench.md a2 hidden/evals/lrb_gen
+```
+
+`code/ablation_a2.py`, `a2_analysis.py`, `a2_time.py` and `node_a2.sh` are the ablation and analysis runs of the same
+router (variants through `A2_VARIANT`).
+
 ## Known issues
 - The file names were tidied after the run (no `_v3` suffixes, `prev_agent` as a plain baseline). The report scripts
   were rerun afterwards; the node scripts (steps 3-6) were not.

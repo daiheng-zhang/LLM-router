@@ -1,5 +1,6 @@
 """Performance-cost setting of LLMRouterBench on the flagship pool: PerfGain, CostSave, ParetoDist (paper, section 3.4).
 usage: python lrb_cost_compare.py OUT_MD PREFIX [LRB_OUT_DIR]        e.g. results/r4/cost_compare.md r4a   (after node_cost.sh)
+       LRB_COST_POOL=routerbench selects another pool (after node_cost_extra.sh); PREFIX marks the candidate routers.
 Configurations of a method = alpha in {0, 0.01, ..., 1}.
   avpro<K>t<top_k>   LLMRouterBench's Avengers-Pro, their code (lrb_cost_avpro.py): alpha = its performance weight.
   every other router has no cost knob of its own; all of them get the same one, Avengers-Pro's balance score per query:
@@ -19,8 +20,8 @@ import os, sys, json, glob, numpy as np
 AR = os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT, PRE = sys.argv[1], sys.argv[2]; EV = sys.argv[3] if len(sys.argv) > 3 else f'{AR}/hidden/evals/lrb'; CD = f'{EV}/cost'
 SEEDS = [42, 999, 2024, 2025, 3407] + list(range(1, 11)); REPS = 1000; A = np.round(np.arange(101) / 100, 2)
-VIEWS = {'paper 5': slice(0, 5), 'fresh 10': slice(5, 15), 'all 15': slice(0, 15)}
-T = [dict(np.load(f'{CD}/flagship.{s}.test.npz')) for s in SEEDS]; MODELS = [str(m) for m in T[0]['models']]
+VIEWS = {'paper 5': slice(0, 5), 'fresh 10': slice(5, 15), 'all 15': slice(0, 15)}; POOL = os.environ.get('LRB_COST_POOL', 'flagship')
+T = [dict(np.load(f'{CD}/{POOL}.{s}.test.npz')) for s in SEEDS]; MODELS = [str(m) for m in T[0]['models']]
 row, ds, rows = {}, [], []
 for t in T:                                   # query identity = md5 of the query text, as in lrb_compare.py
     r = []
@@ -57,22 +58,22 @@ def seeds_of(pat):
 
 
 key = lambda n: (n.rstrip('0123456789t'), int(''.join(c for c in n.split('t')[0] if c.isdigit()) or 0), n)
-wnames = sorted({os.path.basename(f).split('.')[2].split('@')[0] for f in glob.glob(f'{CD}/flagship.42.*.S.npy')}, key=key)
-anames = sorted({os.path.basename(f).split('.')[2].split('@')[0] for f in glob.glob(f'{CD}/flagship.42.avpro*.picks.npz')}, key=key)
+wnames = sorted({os.path.basename(f).split('.')[2].split('@')[0] for f in glob.glob(f'{CD}/{POOL}.42.*.S.npy')}, key=key)
+anames = sorted({os.path.basename(f).split('.')[2].split('@')[0] for f in glob.glob(f'{CD}/{POOL}.42.avpro*.picks.npz')}, key=key)
 CUR, chk_w, chk_a = {}, [], []
 for n in wnames:
-    runs = seeds_of(f'{CD}/flagship.{{seed}}.{n}{{r}}.S.npy'); cs = []
+    runs = seeds_of(f'{CD}/{POOL}.{{seed}}.{n}{{r}}.S.npy'); cs = []
     for r, fs in enumerate(runs):
         cr = []
         for i, f in enumerate(fs):
             c = curve(i, wrap(np.load(f), T[i]['chat'])); cr.append(c)
-            j = f'{EV}/gte_prompt/flagship.{SEEDS[i]}.{n}' + (f'@{r}' if r else '') + '.json'
+            j = f'{EV}/gte_prompt/{POOL}.{SEEDS[i]}.{n}' + (f'@{r}' if r else '') + '.json'
             if os.path.exists(j):
                 x = json.load(open(j))['results']; chk_w.append((n, abs(c[0][0, -1] - x['accuracy']), abs(c[1][0, -1] - x['cost_analysis']['total_cost'])))
         cs.append(cr)
     if cs: CUR[n] = (np.array([[c[0] for c in cr] for cr in cs]), np.array([[c[1] for c in cr] for cr in cs]))      # [R, 15, REPS + 1, 101]
 for n in anames:
-    runs = seeds_of(f'{CD}/flagship.{{seed}}.{n}{{r}}.picks.npz'); cs = []
+    runs = seeds_of(f'{CD}/{POOL}.{{seed}}.{n}{{r}}.picks.npz'); cs = []
     for fs in runs:
         cr = []
         for i, f in enumerate(fs):
@@ -124,15 +125,17 @@ def table(rows_, cols):
 
 
 CAND = [n for n in wnames if n.startswith(PRE)]; BASE = [n for n in wnames if n not in CAND]; ALL = [n for n in CAND + anames + BASE if n in CUR]
-L = [f'# {PRE.rstrip("a")} routers in LLMRouterBench\'s performance-cost setting (flagship pool: 13 models, 10 benchmarks)', '',
+FL = POOL == 'flagship'; BS = 'GPT-5' if FL else 'the best single model'; BSC = 'GPT-5\'s cost' if FL else 'the cost of the best single model'
+L = [f'# {PRE.rstrip("a")} routers in LLMRouterBench\'s performance-cost setting (flagship pool: 13 models, 10 benchmarks)' if FL else
+     f'# Performance-cost setting on the {POOL} pool ({len(MODELS)} models, {len(DN)} benchmarks), candidates {PRE}*', '',
      'Configurations = alpha 0 ... 1 in steps of 0.01. avproKtT = LLMRouterBench\'s Avengers-Pro, their code, K clusters, top_k T (alpha = its performance weight). '
      'Every other router is given the same cost knob, Avengers-Pro\'s balance score applied per query to the router\'s scores and to a nearest-neighbour cost forecast '
      'from the training data (`code/lrb_cost_compare.py`); alpha = 1 is the router as submitted. AvgAcc and total test cost are averaged over splits and router seeds, then: '
-     'PerfGain = best AvgAcc over GPT-5; CostSave = saving of the cheapest configuration that is at least as accurate as GPT-5; Acc@B$ = best AvgAcc at no more than GPT-5\'s cost; '
+     f'PerfGain = best AvgAcc over {BS}; CostSave = saving of the cheapest configuration that is at least as accurate as {BS}; Acc@B$ = best AvgAcc at no more than {BSC}; '
      'ParetoDist = mean normalised L1 distance of the configurations to the Pareto frontier of all single models and all configurations in the table. '
      '95% intervals: bootstrap over queries and router seeds. theta* and theta-dagger are picked on the test data, as the paper defines them.', '',
-     'Paper (5 seeds): GPT-5 65.96 at $125.60; Avengers-Pro PerfGain +4.0, CostSave +31.7, alpha=1: 68.58 at $132.98, alpha=0: 45.53 at $2.23; '
-     'RouteLLM +2.6 / +11.4; GraphRouter +2.8 / -19.7.', '']
+     *(['Paper (5 seeds): GPT-5 65.96 at $125.60; Avengers-Pro PerfGain +4.0, CostSave +31.7, alpha=1: 68.58 at $132.98, alpha=0: 45.53 at $2.23; '
+     'RouteLLM +2.6 / +11.4; GraphRouter +2.8 / -19.7.', ''] if FL else [])]
 DUMP = {}
 for v, sl in VIEWS.items():
     sa, sc = SACC[:, sl].mean(1), SCOST[:, sl].mean(1); b = int(np.argmax(sa[:, 0])); aB, cB = sa[b], sc[b]

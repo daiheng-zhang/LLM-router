@@ -82,3 +82,66 @@ Oracle (73.10 / 69.25 / 8.30 / 20.71).
 metrics and just under the Dataset Oracle. So are the simple baselines: KNN k=160 and logistic regression already beat
 the figure's routers, and the agents add 0.4-0.6 AvgAcc on top. Gain@R is dominated by AIME (Random 15.56, about 18
 test questions per split). The ratio metrics have no intervals.
+
+# Generalisation experiments (2026-12-09)
+
+Setup: [README.md](README.md#generalisation-experiments-2026-12-09). RNCA+ is the router of `results/r4/agent2`
+(`code/ablation_a2.py`), RNCA its learned metric used alone. Nothing was tuned for these runs. Full tables with every
+run and interval: [results/extra/compare.md](results/extra/compare.md).
+
+## Accuracy: three pools x four embedding models
+AvgAcc in % over 15 splits (three router seeds for the seeded routers). KNN = k 160. LR = logistic regression with the
+best of C = 0.3 / 1 / 3 on the test splits. `*` = the paired 95% interval of the difference to KNN excludes 0.
+
+| pool | embedding | best single | LR | KNN | RNCA | RNCA+ | RNCA - KNN | RNCA+ - KNN |
+|---|---|---|---|---|---|---|---|---|
+| small | all-MiniLM-L6-v2 (22M) | 68.79 | 71.51 | 71.29 | 72.86 | 72.73 | +1.57 [+0.95, +2.20]* | +1.44 [+0.82, +2.01]* |
+| small | bge-large-en-v1.5 (335M) | 68.79 | 71.59 | 70.83 | 72.39 | 72.25 | +1.56 [+0.79, +2.28]* | +1.42 [+0.71, +2.12]* |
+| small | gte-Qwen2-1.5B-instruct | 68.79 | 71.62 | 71.93 | 72.36 | 72.34 | +0.42 [-0.19, +1.02] | +0.40 [-0.09, +0.93] |
+| small | gte-Qwen2-7B-instruct | 68.79 | 72.41 | 72.45 | 72.97 | 73.04 | +0.52 [+0.06, +1.05]* | +0.59 [+0.19, +1.06]* |
+| flagship | all-MiniLM-L6-v2 (22M) | 65.71 | 68.33 | 69.31 | 69.00 | 69.23 | -0.31 [-0.68, +0.04] | -0.08 [-0.39, +0.23] |
+| flagship | bge-large-en-v1.5 (335M) | 65.71 | 68.70 | 69.11 | 69.06 | 69.23 | -0.05 [-0.55, +0.46] | +0.12 [-0.32, +0.57] |
+| flagship | gte-Qwen2-1.5B-instruct | 65.71 | 69.45 | 69.42 | 69.49 | 69.68 | +0.07 [-0.38, +0.52] | +0.26 [-0.12, +0.64] |
+| flagship | gte-Qwen2-7B-instruct | 65.71 | 69.93 | 69.11 | 69.52 | 69.62 | +0.40 [+0.05, +0.74]* | +0.51 [+0.18, +0.81]* |
+| routerbench | all-MiniLM-L6-v2 (22M) | 79.70 | 79.51 | 79.83 | 79.73 | 79.85 | -0.10 [-0.29, +0.08] | +0.02 [-0.12, +0.19] |
+| routerbench | bge-large-en-v1.5 (335M) | 79.70 | 79.80 | 79.74 | 79.65 | 79.75 | -0.09 [-0.35, +0.15] | +0.01 [-0.18, +0.20] |
+| routerbench | gte-Qwen2-1.5B-instruct | 79.70 | 79.60 | 79.78 | 79.82 | 79.80 | +0.04 [-0.18, +0.31] | +0.02 [-0.18, +0.25] |
+| routerbench | gte-Qwen2-7B-instruct | 79.70 | 79.64 | 79.73 | 79.78 | 79.84 | +0.05 [-0.22, +0.34] | +0.11 [-0.13, +0.38] |
+
+- **Small pool**: the learned metric is above KNN under all four embeddings, significantly under three, and by more
+  when the embedding is small. With the 22M MiniLM, RNCA reaches 72.86, against 72.97 with the 7B model.
+- **Flagship pool**: no gain over KNN under the three other embeddings. The gain measured before belongs to the 7B
+  embedding. The lead of logistic regression there does too: under MiniLM and bge-large it is below KNN and
+  significantly below RNCA+.
+- **RouterBench**: gpt-4-1106-preview is the best model on six of the seven benchmarks (Dataset Oracle 79.78 against
+  79.70), and the best setting of every router is within 0.15 points of it (7B embedding: RNCA+ +0.14
+  [-0.06, +0.34], the benchmark classifier +0.06 [+0.01, +0.12]*).
+- Over the 12 combinations RNCA+ is significantly above KNN in 4 and never significantly below KNN or the best
+  logistic regression.
+
+## Performance-cost setting on RouterBench
+7B embedding, 15 splits, alpha from 0 to 1 in steps of 0.01, RouterBench's released dollar costs
+(`code/node_cost_extra.sh`, `code/lrb_cost_compare.py`; full report with the 5-split and 10-split views in
+[results/extra/cost_routerbench.md](results/extra/cost_routerbench.md)). Best single model: gpt-4-1106-preview, AvgAcc
+79.70 at $33.99 per test split. PerfGain and CostSave are LLMRouterBench's definitions (best configuration on the test
+split). CostSave exists only when some configuration reaches the accuracy of the best single model; "draws" is the
+share of bootstrap draws in which one does, and the interval is taken over those draws.
+
+| router | AvgAcc at alpha=1 | cost at alpha=1 | PerfGain % | CostSave % | draws |
+|---|---|---|---|---|---|
+| cluster router K=64 | 79.69 | $29.0 | -0.01 [-0.32, +0.26] | n/a | 0% |
+| benchmark classifier | 79.77 | $28.9 | +0.10 [+0.03, +0.31]* | +16.82 [+16.32, +19.42]* | 100% |
+| logistic regression C=0.3 | 79.64 | $25.6 | -0.08 [-0.38, +0.23] | n/a | 0% |
+| KNN k=160 | 79.73 | $26.8 | +0.04 [-0.33, +0.42] | +21.19 [+20.92, +31.93]* | 57% |
+| RNCA, BCE loss | 79.64 | $25.0 | -0.07 [-0.45, +0.21] | n/a | 0% |
+| RNCA | 79.78 | $24.7 | +0.10 [-0.16, +0.40] | +28.38 [+27.16, +35.07]* | 76% |
+| RNCA+ | 79.84 | $24.6 | +0.17 [-0.07, +0.44] | +31.03 [+27.77, +37.18]* | 92% |
+
+- Every router matches gpt-4-1106-preview to within 0.15 points while spending $24.6 to $29.0 instead of $34.0. The
+  accuracy threshold of CostSave falls inside that band, so the metric is all-or-nothing here: logistic regression and
+  the cluster router end 0.06 and 0.01 points short of it and get no CostSave.
+- RNCA+ reaches the threshold at 31.0% lower cost, in 92% of the draws. Paired with KNN k=160 the CostSave difference
+  is +9.84 points [+1.65, +11.92] over the 56% of draws in which both are defined.
+- PerfGain is at most +0.17% and only the benchmark classifier's interval excludes 0.
+- Avengers-Pro (LLMRouterBench's code, K=64) is not in the table yet: its run on this pool had not finished when the
+  report was written.

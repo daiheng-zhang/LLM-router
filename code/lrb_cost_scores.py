@@ -1,4 +1,4 @@
-"""Performance-cost setting (flagship pool), step 1: fit a router on LLMRouterBench's train file and save its score matrix on
+"""Performance-cost setting (flagship pool; LRB_COST_POOL selects another one), step 1: fit a router on LLMRouterBench's train file and save its score matrix on
 the test file, so that the cost trade-off can be swept afterwards without refitting (lrb_cost_compare.py).
 usage: python lrb_cost_scores.py OUT_DIR prep SEED [SEED ...]                 -> OUT_DIR/cost/flagship.<seed>.test.npz
        python lrb_cost_scores.py OUT_DIR NAME:router.py SEED [SEED ...]       -> OUT_DIR/cost/flagship.<seed>.<NAME>[@r].S.npy
@@ -9,7 +9,7 @@ exactly what lrb_pipeline.py gives it (same RouteData, same ctx; LRB_ENV / LRB_R
 only: the mean $ cost of each model on the COST_K (50) nearest training queries (cosine, the paper's embedding)."""
 import os, sys, json, hashlib, importlib.util, numpy as np, pandas as pd
 AR = os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-P = f'{AR}/hidden/pools'; TAG = os.environ.get('AR_EMB', 'gte_prompt'); POOL = 'flagship'; COST_K = 50
+P = f'{AR}/hidden/pools'; TAG = os.environ.get('AR_EMB', 'gte_prompt'); POOL = os.environ.get('LRB_COST_POOL', 'flagship'); COST_K = 50
 out, method, seeds = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3:]; os.makedirs(f'{out}/cost', exist_ok=True)
 name, _, path = method.partition(':'); path = os.path.join(AR, path)
 os.environ.update(dict(kv.split('=') for kv in os.environ.get('LRB_ENV', '').split(',') if kv)); RS = int(os.environ.get('LRB_RSEED', 0))

@@ -1,4 +1,4 @@
-"""Performance-cost setting (flagship pool), step 2: LLMRouterBench's own Avengers-Pro (baselines/AvengersPro/
+"""Performance-cost setting (flagship pool; LRB_COST_POOL selects another one), step 2: LLMRouterBench's own Avengers-Pro (baselines/AvengersPro/
 balance_cluster_router.py, code unchanged) over its performance weight alpha = 0, 0.01, ..., 1 (cost_sensitivity = 1 - alpha).
 usage: python lrb_cost_avpro.py OUT_DIR K TOPK SEED [SEED ...]     -> OUT_DIR/cost/flagship.<seed>.avpro<K>t<TOPK>[@r].picks.npz
 Paper setting: K = 64 clusters; top_k is not stated (their balance_config.json says 3, the dataclass default is 1).
@@ -8,7 +8,7 @@ in lrb_cost_compare.py. For alpha in CHECK their evaluate_routing() runs too and
 offline arithmetic can be checked against their evaluation. LRB_RSEED=r is added to the k-means seed of their config (42)."""
 import os, sys, json, io, contextlib, numpy as np, pandas as pd
 AR = os.environ.get('AR') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LRB = os.environ.get('AR_LRB') or f'{AR}/LLMRouterBench'; P = f'{AR}/hidden/pools'; TAG = os.environ.get('AR_EMB', 'gte_prompt'); POOL = 'flagship'
+LRB = os.environ.get('AR_LRB') or f'{AR}/LLMRouterBench'; P = f'{AR}/hidden/pools'; TAG = os.environ.get('AR_EMB', 'gte_prompt'); POOL = os.environ.get('LRB_COST_POOL', 'flagship')
 out, K, TOPK, seeds = os.path.abspath(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4:]; RS = int(os.environ.get('LRB_RSEED', 0))
 os.makedirs(f'{out}/cost', exist_ok=True); os.chdir(LRB); sys.path.insert(0, LRB)
 import baselines.AvengersPro.balance_cluster_router as bcr
